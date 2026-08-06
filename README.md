@@ -19,7 +19,7 @@ This repo adds: current-driver behavior, a launcher bug fix, agent-integration c
 | measurement | result |
 |---|---|
 | upstream `accept_probe.py`, n=32, temp 0 | **35.6 ± 1.4 tok/s · accept 3.89 ± 0.16** |
-| structured output (lists/JSON/code), 3-run curls | ~48–51 tok/s |
+| structured output (lists/JSON/code), 3-run curls | ~48–51 tok/s (text-only mode) |
 | chat-templated prose, 3-run curls | ~22 tok/s |
 | aggregate @ 16 concurrent streams | 90.3 tok/s |
 | temp sensitivity (0 → 0.6 → 1.0), c=1 | 30.2 → 23.9 → 18.4 tok/s |

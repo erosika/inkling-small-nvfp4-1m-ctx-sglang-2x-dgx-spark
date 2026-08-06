@@ -69,3 +69,20 @@ Bake locally from the pinned base digest in `bake-image.sh`.
 The upstream repo's bug table (22 entries) remains required reading: marlin is the only
 numerically-correct NVFP4 MoE runner on sm_121 (cutlass silently miscomputes), page-size must
 be 1, fp32 attention reduce (bf16 drops acceptance ~11 pts), `fp8_e4m3` KV produces garbage.
+
+## 6 · `--enable-multimodal` halves throughput — even for pure text
+
+Multimodal input is gated behind `--enable-multimodal` (off in the upstream launcher; without
+it images are silently ignored — the model answers color questions with "Black"/"White" and
+`prompt_tokens` shows zero image contribution). Enabling it works: vision answers become
+correct and image tokens appear in usage. The cost, measured on the upstream n=32 probe:
+
+```
+text-only:      35.6 ± 1.4 tok/s · accept 3.89 ± 0.16
+mm-enabled:     16.9 ± 0.9 tok/s · accept 3.53 ± 0.16
+```
+
+Accept is essentially unchanged — this is not a speculation regression. The tax is per
+forward pass and applies to requests with no images at all. Run multimodal as a deliberate
+mode, not a default, unless vision is your primary workload. (This is presumably why the
+upstream ships `nospec-mmdata`-style variants as separate recipes.)
