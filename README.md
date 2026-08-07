@@ -118,6 +118,10 @@ Scripts and results in [benchmarks/](benchmarks/). Protocol discipline (from ups
 right): change one knob, rerun the n=32 probe, compare mean ± se. Single-run comparisons are
 worthless — this stack is nondeterministic even at temp 0.
 
+Quality, not just throughput: [benchmarks/CREATIVE-WRITING.md](benchmarks/CREATIVE-WRITING.md) —
+first published EQ-Bench creative-writing v3 measurement of Inkling-Small (Elo 1545, ~96% of
+the 975B Inkling's score), generated entirely on this stack.
+
 ## License
 
 MIT. Upstream runtime and patches remain under their own licenses.
