@@ -86,3 +86,29 @@ Accept is essentially unchanged — this is not a speculation regression. The ta
 forward pass and applies to requests with no images at all. Run multimodal as a deliberate
 mode, not a default, unless vision is your primary workload. (This is presumably why the
 upstream ships `nospec-mmdata`-style variants as separate recipes.)
+
+## 7 · Client timeouts: creative-temperature generations exceed 10 minutes
+
+Benchmark harnesses ship short HTTP read timeouts (EQ-Bench's creative-writing bench defaults
+to 180s; we first set 600s). On this stack a single creative-temperature generation routinely
+runs **longer than 10 minutes**: the model reasons before writing, and sampling collapses the
+draft accept rate, so a stream that does 35 tok/s at temp 0 does ~8 tok/s per stream at 8-way
+concurrency and creative temps.
+
+The failure is expensive and quiet: each timeout discards ten minutes of completed GPU work,
+the harness retries, and the retry times out the same way. Progress appears to stall while the
+GPUs stay pinned at full utilization.
+
+Set the client read timeout to **3600s** for any creative or long-form workload here, and
+distrust wall-clock estimates derived from a harness's own progress bar when it runs a thread
+pool (a per-item ETA computed from the first completion is off by the pool width).
+
+Measured on real creative-writing traffic (8 concurrent streams, sampling on):
+
+```
+accept len 2.0–2.3 (of 8)   accept rate 0.14–0.18   aggregate 62–70 tok/s
+```
+
+Compare temp-0 continuation traffic: accept 3.89, 35.6 tok/s single-stream. Speculation earns
+roughly half as much on creative sampling as on greedy continuation — the same direction as the
+temperature sweep in `../benchmarks/RESULTS.md`, measured here on a real workload rather than a probe.
