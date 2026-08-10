@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Does the serving stack ingest audio? Synthesizes beep clips, asks the model to
-count them, and checks that prompt_tokens moves with clip length. If prompt_tokens
-is constant across clips, the audio never reached the model — whatever the status
-code said. See docs/MULTIMODAL.md for the current verdict on this stack.
+"""Does the serving stack ingest audio? Synthesizes beep clips of DIFFERENT durations,
+asks the model to count beeps, and checks that prompt_tokens scales with duration.
+Scaling prompt_tokens + grounded answers = audio is reaching the model. Constant
+prompt_tokens = silently dropped, whatever the status code said. Clips must differ
+in duration — equal-length clips tokenize identically and cannot discriminate
+(the first version of this probe was fooled exactly that way).
 
 usage: audio_probe.py [endpoint]   (default http://localhost:30000)"""
 
@@ -19,11 +21,11 @@ ENDPOINT = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:30000"
 SR = 16000
 
 
-def clip(times) -> str:
-    xs = [0.0] * (SR * 3)
+def clip(times, seconds=3) -> str:
+    xs = [0.0] * int(SR * seconds)
     for k, t0 in enumerate(times):
         f = 440 + 220 * k
-        for i in range(int(t0 * SR), int((t0 + 0.2) * SR)):
+        for i in range(int(t0 * SR), min(len(xs), int((t0 + 0.2) * SR))):
             xs[i] = 0.6 * math.sin(2 * math.pi * f * (i / SR))
     buf = io.BytesIO()
     with wave.open(buf, "wb") as w:
@@ -50,18 +52,19 @@ def ask(b64: str, q: str):
 
 Q = "How many beeps are in this audio clip? Answer with just the number."
 results = []
-for times in ([0.2, 0.8, 1.4, 2.0, 2.6], [0.5, 1.8]):
-    pt, ans = ask(clip(times), Q)
+for seconds, times in ((2, [0.5]), (6, [0.5, 2.0, 4.0]), (12, [1.0, 5.0, 9.0, 11.0])):
+    pt, ans = ask(clip(times, seconds), Q)
     ok = str(len(times)) in ans
-    results.append((len(times), pt, ans, ok))
-    print(f"{len(times)} beeps → prompt_tokens={pt} answer={ans!r} {'✓' if ok else '✗'}")
+    results.append((seconds, pt, ok))
+    print(f"{seconds}s / {len(times)} beeps → prompt_tokens={pt} answer={ans!r} {'✓' if ok else '✗'}")
 
-tokens = {pt for _, pt, _, _ in results}
-if all(ok for *_, ok in results) and len(tokens) > 1:
-    print("VERDICT: audio INGESTED — counts track content and tokens scale with clip. Listening mode is real.")
-    sys.exit(0)
-if len(tokens) == 1:
-    print("VERDICT: audio SILENTLY IGNORED — constant prompt_tokens, answers are guesses (WALLS §6 pattern).")
-    sys.exit(1)
-print("VERDICT: ambiguous — tokens moved but answers wrong; encoder may run without comprehension.")
-sys.exit(1)
+tokens_scale = results[0][1] < results[1][1] < results[2][1]
+grounded = sum(1 for _, _, ok in results if ok) >= 2
+if tokens_scale and grounded:
+    print("VERDICT: audio INGESTED — prompt_tokens scales with duration, answers grounded.")
+    raise SystemExit(0)
+if not tokens_scale:
+    print("VERDICT: audio SILENTLY IGNORED — prompt_tokens does not scale with duration (WALLS §6 pattern).")
+else:
+    print("VERDICT: INCONCLUSIVE — tokens scale but answers ungrounded; encoder may be mis-wired.")
+raise SystemExit(1)

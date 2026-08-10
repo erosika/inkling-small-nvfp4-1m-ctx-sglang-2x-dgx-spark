@@ -1,8 +1,9 @@
-# Multimodal — vision works (at a price), audio does not (yet)
+# Multimodal — vision and audio both work, behind the same flag
 
-The model is multimodal on paper. On this stack, vision is a working mode with a measured
-cost; audio is not ingested at all as of 2026-08-10. Both failure modes are silent — the
-server returns 200 either way — so this page is as much about verification as configuration.
+The model is multimodal for real: with `--enable-multimodal`, vision and audio are both
+live end-to-end on this stack (audio verified 2026-08-10). In the default text-only mode,
+both are **silently dropped** — the server returns 200 either way — so this page is as much
+about verification as configuration.
 
 ## Vision recipe
 
@@ -27,21 +28,31 @@ shows zero image contribution. After enabling, send an `image_url` data-URI ques
 model can't answer and check two things: the answer is grounded, and `prompt_tokens` is far
 above the text-only count. If `prompt_tokens` doesn't move, the image never reached the model.
 
-## Audio — status 2026-08-10: not ingested
+## Audio — works under `--enable-multimodal` (verified 2026-08-10)
 
-Probed against the live text-only-mode server:
+With the flag on, the audio path is live end-to-end — `audio_url` data-URI WAV parts,
+measured on the live pair:
+
+```
+ 2s clip / 1 beep   → prompt_tokens  74 · count correct
+ 6s clip / 3 beeps  → prompt_tokens 154 · count correct
+12s clip / 4 beeps  → prompt_tokens 274 · count correct
+pitch discrimination (440 vs 660 Hz): correct
+```
+
+Audio tokenizes at **~20 tokens/second** plus text overhead. At that rate the 1M window
+holds ~14.5 hours of audio. The same 2× text-throughput tax as vision applies — run
+listening as a deliberate mode, not the default.
+
+In the default text-only mode, audio fails silently:
 
 - `input_audio` content parts → **400**.
-- `audio_url` content parts → **200, silently ignored**: a 5-beep clip and a 2-beep clip
-  both answered "3"; `prompt_tokens` constant at 35 regardless of clip length. The vision
-  trap, audio edition.
-
-Open items, in order: rerun the probe under `--enable-multimodal` (untested — text-only mode
-was serving during the probe); even if the request is then accepted, the audio-encoder wiring
-for this model in this SGLang lane is unproven — only the vision path has been validated.
+- `audio_url` content parts → **200, silently ignored**: beep clips answered from priors,
+  `prompt_tokens` constant regardless of content. The vision trap, audio edition.
 
 **Probe:** [`tools/audio_probe.py`](../tools/audio_probe.py) (stdlib only). It synthesizes
-beep clips, asks the model to count them, and checks that `prompt_tokens` moves with clip
-length. A constant `prompt_tokens` across different clips means your audio is being dropped,
-whatever the status code says. An Elo of exactly 1200 from a bench harness and a constant
-`prompt_tokens` from a multimodal request are the same genre of lie.
+beep clips of *different durations* and checks that `prompt_tokens` scales with duration and
+the counts are grounded. Duration variation is load-bearing: equal-length clips tokenize
+identically and cannot discriminate — the first version of this probe was fooled exactly that
+way. An Elo of exactly 1200 from a bench harness and a non-scaling `prompt_tokens` from a
+multimodal request are the same genre of lie.
