@@ -2,6 +2,16 @@
 
 Config: SPEC=1 (block 7), GRAPH_BS=1, INKLING_DRAFT_CTX_CAP=65536, fp4 KV, marlin, 1M ctx.
 
+## Quality benchmarks (all generation on this stack)
+
+| bench | result | judge | date | detail |
+|---|---|---|---|---|
+| EQ-Bench creative writing v3 | Elo 1545.2 · rubric 72.3 | sonnet-4.6 | 08-06 | [CREATIVE-WRITING.md](CREATIVE-WRITING.md) |
+| EQ-Bench 3 | Elo 1494.2 · rubric 73.25 | opus-4.6 | 08-07 | [EQ-BENCH-3.md](EQ-BENCH-3.md) |
+| RPBench-Auto | char 0.468 · scene 0.725 vs gpt-4o | gpt-4-turbo | 08-07 | [RPBENCH.md](RPBENCH.md) |
+
+Everything below is throughput and serving behavior.
+
 ## Upstream accept_probe.py (n=32, temp 0, continuation seeds)
 
 ```
