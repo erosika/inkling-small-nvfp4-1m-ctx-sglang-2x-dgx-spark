@@ -112,6 +112,11 @@ Inkling is a **reasoning model**: thinking streams as `reasoning_content`, the a
 A complete [hermes-agent](https://github.com/NousResearch/hermes-agent) integration —
 provider block, context length, the tool/budget gotchas — is in [hermes/](hermes/).
 
+Vision and audio: [docs/MULTIMODAL.md](docs/MULTIMODAL.md) — both work behind
+`--enable-multimodal` (audio tokenizes at ~20 tok/s; verified 2026-08-10) at a measured
+2× text-throughput cost. In the default text-only mode both are silently dropped — a probe
+script verifies either way.
+
 ## Benchmarks
 
 Scripts and results in [benchmarks/](benchmarks/). Protocol discipline (from upstream, it's
